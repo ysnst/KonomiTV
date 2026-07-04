@@ -131,6 +131,7 @@ export default defineConfig({
     ],
     // Web Worker 上のプラグインの設定
     worker: {
+        format: 'es',
         plugins: () => [
             comlink(),
         ]
