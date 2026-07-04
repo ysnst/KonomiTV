@@ -56,8 +56,18 @@ class APIClient {
      */
     private static async redirectToCloudflareAccessLoginIfNeeded(request_url: string | undefined): Promise<void> {
 
+        console.debug('[CFZT] redirect check started', {
+            request_url: request_url,
+            href: location.href,
+            is_standalone: window.matchMedia('(display-mode: standalone)').matches,
+            is_ios_standalone: (window.navigator as Navigator & {standalone?: boolean}).standalone === true,
+        });
+
         // Cloudflare Access の Identity API 自体でエラーになった場合は、再帰的な判定を避ける
         if (request_url?.startsWith('/cdn-cgi/') === true) {
+            console.debug('[CFZT] redirect check skipped for identity API error', {
+                request_url: request_url,
+            });
             return;
         }
 
@@ -66,6 +76,15 @@ class APIClient {
         await cloudflare_zero_trust_store.fetchIdentity(true);
 
         const current_url = new URL(location.href);
+        console.debug('[CFZT] redirect check identity state', {
+            request_url: request_url,
+            pwa: current_url.searchParams.get('pwa'),
+            has_cf_access_message: current_url.searchParams.has('__cf_access_message'),
+            is_cloudflare_zero_trust: cloudflare_zero_trust_store.is_cloudflare_zero_trust,
+            is_logged_in: cloudflare_zero_trust_store.is_logged_in,
+            identity_info: cloudflare_zero_trust_store.identity_info,
+        });
+
         if (
             current_url.searchParams.get('pwa') !== 'false' &&
             current_url.searchParams.has('__cf_access_message') === false &&
@@ -74,7 +93,12 @@ class APIClient {
         ) {
             console.log('Cloudflare Zero Trust login is required.');
             current_url.searchParams.set('pwa', 'false');
+            console.debug('[CFZT] redirecting to Cloudflare Access login', {
+                href: current_url.href,
+            });
             location.href = current_url.href;
+        } else {
+            console.debug('[CFZT] redirect check did not redirect');
         }
     }
 
@@ -129,6 +153,15 @@ class APIClient {
         // エラーが発生した場合は IErrorResponse を返す
         if (result instanceof AxiosError) {
             console.error(result);
+            console.debug('[CFZT] axios error captured', {
+                url: result.config?.url,
+                base_url: result.config?.baseURL,
+                code: result.code,
+                message: result.message,
+                status: result.response?.status,
+                response_url: result.request?.responseURL,
+                has_response: result.response !== undefined,
+            });
 
             // エラーレスポンスがあれば、エラー内容と AxiosError を IErrorResponse に入れて返す
             if (result.response) {
@@ -288,6 +321,13 @@ class APIClient {
                         Message.error(`${template}\nサーバーへの接続がタイムアウトしました。(${error_response.error.message})`);
                     } else if (error_response.error.code === AxiosError.ERR_NETWORK) {
                         // 予期しないネットワークエラーの場合
+                        console.debug('[CFZT] ERR_NETWORK branch entered', {
+                            template: template,
+                            request_url: error_response.error.config?.url,
+                            base_url: error_response.error.config?.baseURL,
+                            message: error_response.error.message,
+                            response_url: error_response.error.request?.responseURL,
+                        });
                         Message.error(`${template}\n予期しないネットワークエラーが発生しました。(${error_response.error.message})`);
                         void APIClient.redirectToCloudflareAccessLoginIfNeeded(error_response.error.config?.url);
                     } else {

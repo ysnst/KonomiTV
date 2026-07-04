@@ -37,8 +37,20 @@ const useCloudflareZeroTrustStore = defineStore('cloudflare_zero_trust', {
 
             // 直近の判定結果があれば短時間は再利用する
             if (force === false && this.last_updated_at > 0 && Utils.time() - this.last_updated_at <= 5) {
+                console.debug('[CFZT] store.fetchIdentity cache hit', {
+                    force: force,
+                    identity_info: this.identity_info,
+                    last_updated_at: this.last_updated_at,
+                    settings_is_cloudflare_zero_trust: useSettingsStore().settings.is_cloudflare_zero_trust,
+                });
                 return this.identity_info;
             }
+
+            console.debug('[CFZT] store.fetchIdentity started', {
+                force: force,
+                previous_identity_info: this.identity_info,
+                previous_last_updated_at: this.last_updated_at,
+            });
 
             const settings_store = useSettingsStore();
             const identity_info = await CloudflareZeroTrust.fetchIdentity();
@@ -47,6 +59,14 @@ const useCloudflareZeroTrustStore = defineStore('cloudflare_zero_trust', {
             settings_store.settings.is_cloudflare_zero_trust = identity_info !== null;
             this.identity_info = identity_info;
             this.last_updated_at = Utils.time();
+
+            console.debug('[CFZT] store.fetchIdentity completed', {
+                identity_info: this.identity_info,
+                is_cloudflare_zero_trust: this.is_cloudflare_zero_trust,
+                is_logged_in: this.is_logged_in,
+                settings_is_cloudflare_zero_trust: settings_store.settings.is_cloudflare_zero_trust,
+                last_updated_at: this.last_updated_at,
+            });
 
             return this.identity_info;
         },
