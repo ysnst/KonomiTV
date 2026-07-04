@@ -67,6 +67,14 @@
                         <span v-if="!iconOnly" class="navigation__link-text">視聴履歴</span>
                     </router-link>
                     <v-spacer></v-spacer>
+                    <a v-ripple class="navigation__link" active-class="navigation__link--active"
+                        href="/cdn-cgi/access/logout"
+                        :class="{'navigation__link--icon-only': iconOnly}"
+                        v-ftooltip.right="iconOnly ? 'CF からログアウト' : ''"
+                        v-if="settingsStore.settings.is_cloudflare_zero_trust === true">
+                        <Icon class="navigation__link-icon" icon="fluent:sign-out-20-regular" width="26px" />
+                        <span v-if="!iconOnly" class="navigation__link-text">CF からログアウト</span>
+                    </a>
                     <router-link v-ripple class="navigation__link" active-class="navigation__link--active" to="/settings/"
                         :class="{
                             'navigation__link--active': $route.path.startsWith('/settings'),
@@ -101,6 +109,7 @@ import { mapStores } from 'pinia';
 import { defineComponent } from 'vue';
 
 import BottomNavigation from '@/components/BottomNavigation.vue';
+import useSettingsStore from '@/stores/SettingsStore';
 import useVersionStore from '@/stores/VersionStore';
 
 export default defineComponent({
@@ -117,7 +126,7 @@ export default defineComponent({
         },
     },
     computed: {
-        ...mapStores(useVersionStore),
+        ...mapStores(useVersionStore, useSettingsStore),
     },
     async created() {
         await this.versionStore.fetchServerVersion();

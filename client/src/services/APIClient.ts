@@ -51,6 +51,35 @@ export interface IErrorResponseData {
 class APIClient {
 
     /**
+     * Cloudflare Zero Trust 配下の PWA で認証が切れている場合、ブラウザ側の認証フローへ遷移する
+     * @param request_url エラーになったリクエスト URL
+     */
+    private static async redirectToCloudflareAccessLoginIfNeeded(request_url: string | undefined): Promise<void> {
+
+        // Cloudflare Access の Identity API 自体でエラーになった場合は、再帰的な判定を避ける
+        if (request_url?.startsWith('/cdn-cgi/') === true) {
+            return;
+        }
+
+        const {default: useCloudflareZeroTrustStore} = await import('@/stores/CloudflareZeroTrustStore');
+        const cloudflare_zero_trust_store = useCloudflareZeroTrustStore();
+        await cloudflare_zero_trust_store.fetchIdentity(true);
+
+        const current_url = new URL(location.href);
+        if (
+            current_url.searchParams.get('pwa') !== 'false' &&
+            current_url.searchParams.has('__cf_access_message') === false &&
+            cloudflare_zero_trust_store.is_cloudflare_zero_trust === true &&
+            cloudflare_zero_trust_store.is_logged_in === false
+        ) {
+            console.log('Cloudflare Zero Trust login is required.');
+            current_url.searchParams.set('pwa', 'false');
+            location.href = current_url.href;
+        }
+    }
+
+
+    /**
      * Axios で HTTP リクエストを送信し、レスポンスを受け取る
      * @param request AxiosRequestConfig
      * @returns 成功なら ISuccessResponse 、失敗なら IErrorResponse を返す
@@ -260,6 +289,7 @@ class APIClient {
                     } else if (error_response.error.code === AxiosError.ERR_NETWORK) {
                         // 予期しないネットワークエラーの場合
                         Message.error(`${template}\n予期しないネットワークエラーが発生しました。(${error_response.error.message})`);
+                        void APIClient.redirectToCloudflareAccessLoginIfNeeded(error_response.error.config?.url);
                     } else {
                         // それ以外のエラーの場合
                         Message.error(`${template}(${error_response.error.message})`);

@@ -130,6 +130,7 @@ export interface ILocalClientSettings extends IClientSettings {
     twitter_active_tab: 'Search' | 'Timeline' | 'Capture';
     tweet_hashtag_position: 'Prepend' | 'Append' | 'PrependWithLineBreak' | 'AppendWithLineBreak';
     tweet_capture_watermark_position: 'None' | 'TopLeft' | 'TopRight' | 'BottomLeft' | 'BottomRight';
+    is_cloudflare_zero_trust: boolean | null;
 }
 
 /**
@@ -359,6 +360,9 @@ export const ILocalClientSettingsDefault: ILocalClientSettings = {
     tweet_hashtag_position: 'Append',
     // ツイートするキャプチャに番組名の透かしを描画する (Default: 透かしを描画しない)
     tweet_capture_watermark_position: 'None',
+
+    // Cloudflare Zero Trust 配下で動作しているかどうか (Default: 未判定) (同期無効)
+    is_cloudflare_zero_trust: null,
 };
 
 // 同期対象の設定データのキーのみを列挙した配列
@@ -443,6 +447,7 @@ export const SYNCABLE_SETTINGS_KEYS: (keyof IClientSettings)[] = [
     'twitter_active_tab',
     'tweet_hashtag_position',
     'tweet_capture_watermark_position',
+    // is_cloudflare_zero_trust: 同期無効
 ];
 
 // 設定インポート時に「現在のデバイスの値を維持する」選択ができる、KonomiTV サーバーの DB レコード ID に依存した環境固有の設定キー

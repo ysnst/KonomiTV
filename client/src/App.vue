@@ -8,7 +8,28 @@
 </template>
 <script lang="ts" setup>
 
+import { onMounted } from 'vue';
+
 import Snackbars from '@/components/Snackbars.vue';
+import useCloudflareZeroTrustStore from '@/stores/CloudflareZeroTrustStore';
+
+const cloudflare_zero_trust_store = useCloudflareZeroTrustStore();
+
+onMounted(() => {
+    // Cloudflare Access 配下かどうかを起動時に判定し、ログアウト導線の表示状態へ反映する
+    void cloudflare_zero_trust_store.fetchIdentity();
+
+    // Cloudflare Access の認証画面から戻った場合は、PWA 退避用パラメータを消す
+    if (document.referrer.endsWith('.cloudflareaccess.com/') === false) {
+        return;
+    }
+
+    const current_url = new URL(location.href);
+    if (current_url.searchParams.get('pwa') === 'false') {
+        current_url.searchParams.delete('pwa');
+        history.pushState('', '', current_url.href);
+    }
+});
 
 </script>
 <style lang="scss">
